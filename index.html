@@ -13,7 +13,7 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;padding-bottom:env(safe-area-inset-bottom,0px);background:#eef1f5;font-family:Arial,sans-serif;color:#172033}
-header{position:sticky;top:0;z-index:5;background:#123b82;color:white;padding:10px 12px;box-shadow:0 2px 8px #0002}
+header{position:relative;z-index:5;background:#123b82;color:white;padding:10px 12px;box-shadow:0 2px 8px #0002}
 header strong{display:block;font-size:16px}
 header small{display:block;font-size:12px;opacity:.9;margin-top:3px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
@@ -41,7 +41,7 @@ main{padding:12px 8px 24px;display:flex;justify-content:center}
 .cost .ok{color:#14733a}
 :root{color-scheme:light}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));max-width:min(92%,440px);background:#9b1c1c;color:#fff;padding:10px 14px;border-radius:10px;font-size:14px;line-height:1.35;z-index:60;box-shadow:0 4px 14px #0005;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center}
-.stickytotal{position:sticky;bottom:0;z-index:6;background:#123b82;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;box-shadow:0 -2px 8px #0003}
+.stickytotal{position:relative;z-index:6;background:#123b82;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px;box-shadow:0 -2px 8px #0003}
 @media print{
  .stickytotal{display:none!important}
  @page{margin:0;size:auto}
@@ -70,28 +70,28 @@ main{padding:12px 8px 24px;display:flex;justify-content:center}
 .player input.bad-input{border-color:#dc2626;background:#fff1f1}
 .player small{display:block;margin-top:8px;font-size:12px;color:#536174;line-height:1.35}
 @media print{.player{display:none!important}}
-.action[hidden]{display:none!important}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <header>
  <strong>Progol ½ Semana <span id="concursoTxt">824</span> editable</strong>
  <small>Selecciona 1, 2 o 3 opciones por partido para jugar sencillas, dobles o triples. Toca de nuevo para desmarcar.</small>
- <label style="display:flex;align-items:center;gap:8px;margin:10px 0 2px;font-size:14px;font-weight:700;color:#fff">Número de concurso:
-  <input id="concurso" type="text" inputmode="numeric" maxlength="6" value="824" aria-label="Número de concurso" style="width:90px;padding:8px 10px;font-size:16px;font-weight:700;border:2px solid #c9d3e3;border-radius:8px;color:#123b82;background:#fff;font-family:inherit">
+ <label id="adminNumber" hidden style="align-items:center;gap:8px;margin:10px 0 2px;font-size:14px;font-weight:700;color:#fff">Número de concurso:
+  <input id="concurso" readonly type="text" inputmode="numeric" maxlength="6" value="824" aria-label="Número de concurso" style="width:90px;padding:8px 10px;font-size:16px;font-weight:700;border:2px solid #c9d3e3;border-radius:8px;color:#123b82;background:#fff;font-family:inherit">
  </label>
- <small id="ocrStatus" role="status" aria-live="polite">V2 · Número automático al cambiar imagen (requiere internet).</small>
+ <small id="ocrStatus" role="status" aria-live="polite">V3.0 CLOUD · Consultando boleto publicado…</small>
  <div class="actions">
-  <button class="action" type="button" onclick="document.getElementById('imagePicker').click()">Cambiar imagen de Progol</button>
-  <button class="action" id="saveTemplateBtn" type="button" onclick="saveUpdatedTemplate()" style="background:#16a34a;color:#fff" hidden="">💾 Guardar archivo con esta imagen</button>
+  <button class="action" id="changeImageBtn" hidden type="button" onclick="document.getElementById('imagePicker').click()">Cambiar imagen de Progol</button>
+  <button class="action" id="saveTemplateBtn" type="button" onclick="publishCloud()" style="background:#16a34a;color:#fff" hidden="">Publicar boleto para todos</button>
   <button class="action" type="button" onclick="saveAsPdf()">Compartir / Guardar PDF</button>
    <button class="action" type="button" onclick="saveAsImage()">Compartir / Guardar imagen</button>
    <button class="action secondary" type="button" onclick="imprimirBoleto()">Imprimir</button>
   <button class="action secondary" onclick="clearAll()">Limpiar selección</button>
   <input id="imagePicker" type="file" accept="image/*" hidden="">
  </div>
- <small style="display:block;margin-top:8px;line-height:1.35;color:#e8efff">iPhone: para guardar en Fotos o Archivos, abre este archivo en Safari (no dentro de WhatsApp o ChatGPT) y usa Compartir / Guardar. El costo se incluye al pie de la imagen y del PDF.</small>
-</header>
+
+<div class="actions"><button class="action secondary" id="adminLogin" type="button">Administrador</button><button class="action secondary" id="adminLogout" hidden type="button">Cerrar sesión</button></div><small id="cloudStatus" role="status">Boleto incluido · nube pendiente</small></header>
 <section class="player"><div class="box">
  <h2>Datos del participante</h2>
  <label for="pName">Nombre completo</label>
@@ -838,7 +838,7 @@ function flashPicks() {
 }
 
 imagePicker.addEventListener('change', async () => {
-  if(imageBusy) return;
+  if(imageBusy || !window.isCloudAdmin) return;
   const file = imagePicker.files && imagePicker.files[0];
   if (!file) return;
   if (!file.type.startsWith('image/')) {
@@ -850,7 +850,7 @@ imagePicker.addEventListener('change', async () => {
   try { dataUrl = await readFileAsDataURL(file); }
   catch (e) { alert('No se pudo cargar la imagen. Intenta nuevamente.'); imagePicker.value = ''; return; }
 
-  imageBusy=true;
+  imageBusy=true; window.cloudDraft=true;
   document.getElementById('ocrStatus').textContent='Ajustando imagen…';
   showToast('Ajustando la imagen al boleto…', 'info', 60000);
   await new Promise(r => setTimeout(r, 50));          // deja que se pinte el aviso antes del cálculo
@@ -872,7 +872,7 @@ imagePicker.addEventListener('change', async () => {
   imagePicker.value = '';
 
   if (fitted && fitted.ok && fitted.conf >= AutoFit.GOOD_CONF) {
-    showToast('Imagen ajustada ✔ Revisa los recuadros azules. Para conservarla, toca “Guardar archivo con esta imagen”.', 'ok', 5500);
+    showToast('Imagen ajustada ✔ Revisa los recuadros azules. Para conservarla, toca “Publicar boleto para todos”.', 'ok', 5500);
     flashPicks();
   } else if (fitted && fitted.ok) {
     showToast('Ajusté la imagen, pero con poca seguridad. Revisa con cuidado que los recuadros azules coincidan con los casilleros. Si no coinciden, usa una foto o captura más recta y completa del boleto.', 'warn', 9000);
@@ -926,6 +926,8 @@ function listaPartidos(nums) {
 ['pName', 'pPhone'].forEach(id => document.getElementById(id).addEventListener('input', e => e.target.classList.remove('bad-input')));
 
 function validarBoleto(tipo) {
+  if(!window.cloudReady){alert("Espera a que se cargue el boleto publicado desde Firebase.");return false;}
+  if(window.cloudDraft){alert('Publica el boleto antes de exportar.');return false;}
   if(imageBusy || !concursoInput.value){alert('Espera la lectura o escribe el número de concurso.');return false;}
   buttons.forEach(b => b.classList.remove('falta'));
   const nameEl = document.getElementById('pName'), phoneEl = document.getElementById('pPhone');
@@ -1159,7 +1161,7 @@ async function saveUpdatedTemplate() {
   try {
     const clone = document.documentElement.cloneNode(true);
     clone.querySelectorAll('[data-ocr-runtime]').forEach(e=>e.remove());
-    clone.querySelector('#ocrStatus').textContent='V2 · Número automático al cambiar imagen (requiere internet).';
+    clone.querySelector('#ocrStatus').textContent='V3.0 CLOUD · Consultando boleto publicado…';
     // Imagen actual (la ya ajustada al boleto)
     clone.querySelector('#ticketImage').setAttribute('src', currentImageData);
     // Quita todo lo que el script vuelve a crear al abrir el archivo (evita duplicados)
@@ -1195,13 +1197,13 @@ function actualizarConcurso() {
   ticketImage.alt='Boleto original Progol ½ Semana concurso '+n;
   document.title = 'Progol ½ Semana ' + n + ' – Felipe Reyes';
 }
-concursoInput.addEventListener('input', () => { actualizarConcurso(); saveTemplateButton.hidden = false; });
+concursoInput.addEventListener('input', () => { actualizarConcurso(); if(window.isCloudAdmin){window.cloudDraft=true;saveTemplateButton.hidden=false;} });
 actualizarConcurso();
 </script>
 
 <script>
 if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
- window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.warn));
+ window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(console.warn));
 }
 </script>
-</body></html>
+<script src="./cloud-config.js"></script><script type="module" src="./cloud.js"></script></body></html>

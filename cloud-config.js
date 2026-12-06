@@ -1,0 +1,1 @@
+window.PROGOL_CLOUD = { firebaseConfig: {apiKey:"AIzaSyAOnTMzoOkqgIWbvOoA1PlEf4jWeOj6K3s",authDomain:"progol-media-semana.firebaseapp.com",projectId:"progol-media-semana",storageBucket:"progol-media-semana.firebasestorage.app",messagingSenderId:"1019283246104",appId:"1:1019283246104:web:82e90ad955d14ee094476d"}, adminUid:"DuXwj2bNInY27YopXl6hnnyHc7C3" };
